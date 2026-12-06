@@ -7,11 +7,15 @@ from app.config import settings
 
 @contextmanager
 def get_db_connection(connect_timeout: int = 10) -> Iterator[psycopg.Connection]:
-    conn = psycopg.connect(
-        settings.DATABASE_URL,
-        connect_timeout=connect_timeout,
-        row_factory=dict_row,
-    )
+    try:
+        conn = psycopg.connect(
+            settings.DATABASE_URL,
+            connect_timeout=connect_timeout,
+            row_factory=dict_row,
+        )
+    except psycopg.OperationalError as exc:
+        raise RuntimeError(f"Error de conexión a PostgreSQL/Supabase: {exc}") from exc
+
     try:
         yield conn
         conn.commit()

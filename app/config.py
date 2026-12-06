@@ -10,7 +10,6 @@ def build_database_url() -> str:
     if not raw_url:
         raise RuntimeError("Falta configurar la variable de entorno DATABASE_URL.")
 
-    # Quita comillas accidentales si vienen desde variables de entorno o .env
     if (raw_url.startswith('"') and raw_url.endswith('"')) or (
         raw_url.startswith("'") and raw_url.endswith("'")
     ):
@@ -28,6 +27,7 @@ class Settings:
     APP_NAME: str = "Marisqueria Atlantic - Catalogo e Inventario API"
     APP_VERSION: str = "0.1.0"
     DATABASE_URL: str = build_database_url()
+    PORT: int = int(os.getenv("PORT", "8000"))
 
 
 settings = Settings()
