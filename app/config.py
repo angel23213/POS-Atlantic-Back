@@ -28,6 +28,13 @@ class Settings:
     APP_VERSION: str = "0.1.0"
     DATABASE_URL: str = build_database_url()
     PORT: int = int(os.getenv("PORT", "8000"))
+    MONGO_URI: str = (
+        os.getenv("MONGO_URI") or os.getenv("MONGODB_URI") or ""
+    ).strip()
+    MONGODB_DB_NAME: str = os.getenv("MONGODB_DB_NAME", "Atlantic").strip()
+    MONGODB_ORDERS_COLLECTION: str = os.getenv(
+        "MONGODB_ORDERS_COLLECTION", "orders"
+    ).strip()
 
 
 settings = Settings()

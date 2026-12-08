@@ -1,14 +1,16 @@
 from fastapi import FastAPI, HTTPException, Query, status
 from app.config import settings
-from app.db import get_db_connection
+from app.db import get_db_connection, get_mongo_orders_collection
+from app.predictor import generar_predicciones_demanda
 from app.schemas import (
     AjusteInventarioRequest,
     AjusteInventarioResponse,
     CategoriaOut,
+    PrediccionDemandaResponse,
     PresentacionOut,
     ProductoOut,
+    SolicitudPrediccion,
 )
-
 app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 
 
@@ -19,6 +21,13 @@ def _validar_rol_escritura(rol: str) -> None:
             detail=f"El rol '{rol}' no tiene permisos para modificar el inventario.",
         )
 
+
+def _validar_rol_administrador(rol: str) -> None:
+    if rol != "administrador":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el rol 'administrador' tiene acceso al agente predictivo de demanda.",
+        )
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
@@ -217,3 +226,39 @@ def revertir_inventario(payload: AjusteInventarioRequest) -> AjusteInventarioRes
                 inventario_actual=actualizado["inventario"],
                 referencia_operacion=payload.referencia_operacion,
             )
+
+@app.post("/api/predicciones/demanda", response_model=PrediccionDemandaResponse)
+def predecir_demanda(payload: SolicitudPrediccion) -> PrediccionDemandaResponse:
+    _validar_rol_administrador(payload.rol)
+
+    col_orders = get_mongo_orders_collection()
+    if col_orders is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="MongoDB Atlas no está configurado en el servicio de analítica.",
+        )
+
+    ordenes = list(col_orders.find({"status": "finalizado"}))
+
+    categorias_por_producto: dict[int, str] = {}
+    if payload.categoria:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT p.id, c.nombre AS categoria_nombre
+                    FROM productos p
+                    JOIN categorias_producto c ON c.id = p.categoria_id
+                    """
+                )
+                for fila in cur.fetchall():
+                    categorias_por_producto[int(fila["id"])] = str(fila["categoria_nombre"])
+
+    resultado = generar_predicciones_demanda(
+        ordenes=ordenes,
+        dias_horizonte=payload.dias_horizonte,
+        categoria=payload.categoria,
+        categorias_por_producto=categorias_por_producto,
+        temperatura_c=payload.temperatura_c,
+    )
+    return PrediccionDemandaResponse(**resultado)

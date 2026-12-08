@@ -2,6 +2,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, Field
+from datetime import date
+from typing import Optional
 
 RolUsuario = Literal["administrador", "vendedor", "consultor"]
 
@@ -54,3 +56,32 @@ class AjusteInventarioResponse(BaseModel):
     inventario_anterior: int
     inventario_actual: int
     referencia_operacion: str | None = None
+
+class SolicitudPrediccion(BaseModel):
+    dias_horizonte: int = Field(default=7, ge=1, le=31)
+    categoria: Optional[str] = Field(default=None, max_length=100)
+    rol: RolUsuario = Field(
+        default="administrador",
+        description="Solo el rol administrador tiene acceso al agente predictivo",
+    )
+    temperatura_c: Optional[float] = Field(
+        default=None,
+        description="Temperatura opcional del día para contextualizar recomendaciones",
+    )
+
+
+class PrediccionItem(BaseModel):
+  fecha: date
+  dia_semana: str
+  producto_id: int
+  nombre: str
+  demanda_estimada: float
+  nivel_confianza: Literal["baja", "media", "alta"]
+
+
+class PrediccionDemandaResponse(BaseModel):
+  horizonte_dias: int
+  categoria: Optional[str] = None
+  dias_analizados: int
+  predicciones: list[PrediccionItem]
+  recomendaciones: list[str]
